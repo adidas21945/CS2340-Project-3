@@ -5,6 +5,9 @@ and what to do if they were scammed. Answers are grounded in FTC and FBI guidanc
 
 CS 2340 Objects and Design, Project 3.
 
+For the smaller SQLite-based PythonAnywhere deployment profile, storage
+measurements, limitations and commands, see [PYTHONANYWHERE.md](PYTHONANYWHERE.md).
+
 ## Setup
 
 Requires Python 3.10 or newer (`python3 --version`). On a Mac with an older default, use `python3.12 -m venv .venv`.

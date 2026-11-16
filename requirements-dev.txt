@@ -1,0 +1,2 @@
+# Tests use Django/unittest and PyMuPDF; no separate test runner is required.
+-r requirements-pythonanywhere.txt

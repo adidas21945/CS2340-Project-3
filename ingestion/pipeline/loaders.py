@@ -10,9 +10,7 @@ function that returns a RawDoc and add a branch in ingest.load_source().
 from datetime import date, datetime
 from typing import BinaryIO, Optional, Union
 
-import pymupdf
 import requests
-import trafilatura
 
 from .types import RawDoc
 
@@ -52,6 +50,10 @@ def fetch_html(url: str) -> str:
 
 def html_to_rawdoc(html: str, url: str = "", title: str = "", publisher: str = "") -> RawDoc:
     """Split out from scrape_url() so it can be tested with saved HTML, no network."""
+    try:
+        import trafilatura
+    except ImportError as exc:
+        raise LoaderError("Web ingestion requires trafilatura; install deployment requirements.") from exc
     text = trafilatura.extract(
         html,
         url=url or None,
@@ -86,6 +88,10 @@ def load_pdf(
     publisher: str = "",
     published_date: Optional[date] = None,
 ) -> RawDoc:
+    try:
+        import pymupdf
+    except ImportError as exc:
+        raise LoaderError("PDF uploads require PyMuPDF; install deployment requirements.") from exc
     try:
         if isinstance(file, (bytes, bytearray)):
             pdf = pymupdf.open(stream=file, filetype="pdf")

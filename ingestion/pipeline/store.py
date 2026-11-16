@@ -163,4 +163,9 @@ class InMemoryStore:
 def get_store():
     if getattr(settings, "VECTOR_STORE_BACKEND", "chroma") == "memory":
         return InMemoryStore()
+    if settings.VECTOR_STORE_BACKEND == "sqlite":
+        from .sqlite_store import SQLiteStore
+        return SQLiteStore(settings.SQLITE_VECTOR_PATH, settings.SQLITE_EMBEDDING_MODE)
+    if settings.VECTOR_STORE_BACKEND != "chroma":
+        raise ValueError("Unknown VECTOR_STORE_BACKEND")
     return ChromaStore(path=str(settings.CHROMA_DIR), collection=settings.VECTOR_COLLECTION)

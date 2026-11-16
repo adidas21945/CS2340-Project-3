@@ -7,6 +7,9 @@ media/
 staticfiles/
 .env
 chroma_db/
+vectors.sqlite3*
+.venv-*/
+deployment-audit/
 .vscode/
 .idea/
 .DS_Store

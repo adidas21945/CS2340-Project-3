@@ -73,6 +73,7 @@ TEMPLATES = [
 ]
 
 WSGI_APPLICATION = "scamsense.wsgi.application"
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 
 # Database
@@ -121,6 +122,7 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = "static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
 
 
 # Email
@@ -140,6 +142,9 @@ MEDIA_ROOT = BASE_DIR / "media"
 VECTOR_STORE_BACKEND = os.environ.get("VECTOR_STORE_BACKEND", "chroma")  # "chroma" or "memory"
 CHROMA_DIR = BASE_DIR / "chroma_db"
 VECTOR_COLLECTION = "scamsense"
+SQLITE_VECTOR_PATH = Path(os.environ.get("SQLITE_VECTOR_PATH", str(BASE_DIR / "vectors.sqlite3")))
+# Explicit mode: changing key availability must not silently change an index.
+SQLITE_EMBEDDING_MODE = os.environ.get("SQLITE_EMBEDDING_MODE", "openai")
 
 # Answer generation (stories #3, #4). See chat/answer.py.
 LLM_MODEL = os.environ.get("OPENAI_CHAT_MODEL", "gpt-4o-mini")
