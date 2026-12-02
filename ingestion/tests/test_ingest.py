@@ -171,3 +171,86 @@ class UploadViewTests(TestCase):
         resp = self.client.post(reverse("ingestion:upload_pdf"), {"name": "x", "file": txt})
         self.assertContains(resp, "Only PDF files")
         self.assertEqual(Source.objects.count(), 0)
+
+
+class DatasetUpdateTests(TestCase):
+    def setUp(self):
+        self.store = InMemoryStore()
+        patcher = mock.patch("ingestion.pipeline.ingest.get_store", return_value=self.store)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.source = Source.objects.create(name="Gift cards", source_type=Source.SCRAPE, url="https://consumer.ftc.gov/a")
+        with mock.patch("ingestion.pipeline.loaders.fetch_html", return_value=GIFT_CARD_HTML):
+            ingest.run_ingestion([self.source])
+
+    def test_prune_removes_disabled_source(self):
+        self.source.enabled = False
+        self.source.save()
+        self.assertEqual(ingest.prune_disabled(), 1)
+        self.assertEqual(Document.objects.count(), 0)
+        self.assertEqual(self.store.count(), 0)
+
+    def test_deleting_source_removes_its_documents(self):
+        self.source.delete()
+        self.assertEqual(Document.objects.count(), 0)
+        self.assertEqual(self.store.count(), 0)
+
+
+class ManageViewTests(TestCase):
+    def setUp(self):
+        user = get_user_model().objects.create_superuser("admin", "a@example.com", "pw")
+        self.client.force_login(user)
+        self.store = InMemoryStore()
+        for target in ("ingestion.pipeline.ingest.get_store", "ingestion.pipeline.loaders.fetch_html"):
+            value = self.store if "store" in target else GIFT_CARD_HTML
+            patcher = mock.patch(target, return_value=value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        self.source = Source.objects.create(name="Gift cards", source_type=Source.SCRAPE, url="https://consumer.ftc.gov/a")
+
+    def test_requires_staff(self):
+        self.client.logout()
+        self.assertEqual(self.client.get(reverse("ingestion:manage")).status_code, 302)
+        self.client.post(reverse("ingestion:clear_all"))
+        self.assertEqual(Source.objects.count(), 1)
+
+    def test_page_lists_sources(self):
+        self.assertContains(self.client.get(reverse("ingestion:manage")), "Gift cards")
+
+    def test_reload_all_then_clear(self):
+        self.client.post(reverse("ingestion:reload_all"))
+        self.assertEqual(Document.objects.count(), 1)
+        self.assertGreater(self.store.count(), 0)
+
+        self.client.post(reverse("ingestion:clear_all"))
+        self.assertEqual(Document.objects.count(), 0)
+        self.assertEqual(self.store.count(), 0)
+        self.assertEqual(Source.objects.count(), 1)
+
+    def test_clear_and_rebuild(self):
+        self.client.post(reverse("ingestion:reload_all"))
+        resp = self.client.post(reverse("ingestion:reload_all"), {"clear": "1"}, follow=True)
+        self.assertContains(resp, "1 added")
+        self.assertEqual(Document.objects.count(), 1)
+
+    def test_disable_removes_and_enable_restores(self):
+        self.client.post(reverse("ingestion:reload_all"))
+        toggle = reverse("ingestion:source_action", args=[self.source.pk, "toggle"])
+
+        self.client.post(toggle)
+        self.assertEqual(Document.objects.count(), 0)
+        self.client.post(toggle)
+        self.assertEqual(Document.objects.count(), 1)
+
+    def test_add_web_page(self):
+        resp = self.client.post(
+            reverse("ingestion:manage"),
+            {"name": "Other page", "url": "https://consumer.ftc.gov/b", "publisher": "FTC"},
+            follow=True,
+        )
+        self.assertEqual(Source.objects.count(), 2)
+        self.assertContains(resp, "Run")
+
+    def test_rejects_duplicate_url(self):
+        resp = self.client.post(reverse("ingestion:manage"), {"name": "Again", "url": "https://consumer.ftc.gov/a"})
+        self.assertContains(resp, "already a source")

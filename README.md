@@ -36,6 +36,22 @@ python manage.py smoke_retrieval   # check known questions find the right page
 
 The first ingest without an OpenAI key downloads a small local embedding model (about 80 MB).
 
+## Manage the knowledge base (stories #5, #11)
+
+Log in as staff and open http://localhost:8000/ingestion/manage/.
+
+- **Reload all sources** scrapes every enabled source again. Changed pages are replaced, and
+  disabled sources are removed from the knowledge base.
+- **Clear and rebuild** wipes everything and reloads from scratch. **Clear only** just wipes it.
+- Each source has **Reload**, **Disable/Enable** and **Delete** buttons. Disabling or deleting a
+  source removes its passages right away, so the chatbot stops citing it.
+- **Add a web page** adds a new scrape source and ingests it.
+- The page also shows the last 10 ingestion runs.
+
+In `/admin/`, select sources and use the **Re-ingest selected** or **Disable and remove from
+knowledge base** actions. From the terminal, `python manage.py ingest` also removes disabled
+sources.
+
 ## Ask a question (stories #2, #3, #4)
 
 ```bash

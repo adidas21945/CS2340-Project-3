@@ -1,4 +1,6 @@
 from django.db import models
+from django.db.models.signals import pre_delete
+from django.dispatch import receiver
 
 
 class Source(models.Model):
@@ -93,3 +95,10 @@ class IngestionRun(models.Model):
 
     def __str__(self):
         return f"Run {self.pk} ({self.status}) {self.started_at:%Y-%m-%d %H:%M}"
+
+
+@receiver(pre_delete, sender=Source)
+def remove_deleted_source(sender, instance, **kwargs):
+    from .pipeline.ingest import remove_source_documents
+
+    remove_source_documents(instance)

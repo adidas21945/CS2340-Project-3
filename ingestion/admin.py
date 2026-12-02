@@ -1,6 +1,7 @@
 from django.contrib import admin
 
 from .models import Chunk, Document, IngestionRun, Source
+from .pipeline.ingest import remove_source_documents, run_ingestion
 
 
 @admin.register(Source)
@@ -8,10 +9,22 @@ class SourceAdmin(admin.ModelAdmin):
     list_display = ("name", "source_type", "publisher", "enabled", "last_ingested_at", "has_error")
     list_filter = ("source_type", "publisher", "enabled")
     search_fields = ("name", "url")
+    actions = ["reingest", "disable_and_remove"]
 
     @admin.display(boolean=True, description="Error")
     def has_error(self, obj):
         return bool(obj.last_error)
+
+    @admin.action(description="Re-ingest selected sources")
+    def reingest(self, request, queryset):
+        run = run_ingestion(queryset.filter(enabled=True), trigger="admin")
+        self.message_user(request, f"Run {run.pk}: {run.status}, {run.docs_added + run.docs_updated} documents updated.")
+
+    @admin.action(description="Disable and remove from knowledge base")
+    def disable_and_remove(self, request, queryset):
+        removed = sum(remove_source_documents(source) for source in queryset)
+        queryset.update(enabled=False)
+        self.message_user(request, f"Disabled {queryset.count()} sources, removed {removed} documents.")
 
 
 class ChunkInline(admin.TabularInline):

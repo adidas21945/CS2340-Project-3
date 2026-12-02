@@ -17,6 +17,7 @@
 </head>
 <body>
   <h1>Add a PDF to the knowledge base</h1>
+  <p><a href="{% url 'ingestion:manage' %}">Back to knowledge base</a></p>
   {% for m in messages %}<div class="msg {{ m.tags }}">{{ m }}</div>{% endfor %}
 
   <form method="post" enctype="multipart/form-data">

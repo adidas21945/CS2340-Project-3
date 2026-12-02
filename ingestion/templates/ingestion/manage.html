@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Knowledge base · ScamSense admin</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 960px; margin: 40px auto; padding: 0 16px; color: #1a1a1a; }
+    form.inline { display: inline; }
+    form.add p { display: flex; flex-direction: column; gap: 4px; }
+    input, button { font-size: 15px; padding: 6px 10px; }
+    button { cursor: pointer; }
+    .danger { color: #b3261e; }
+    .msg { padding: 10px 12px; border-radius: 6px; margin-bottom: 8px; }
+    .success { background: #e6f4ea; } .info { background: #e8f0fe; } .error { background: #fce8e6; }
+    .errorlist { color: #b3261e; }
+    .muted { color: #777; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+    td, th { text-align: left; padding: 6px; border-bottom: 1px solid #ddd; vertical-align: top; }
+  </style>
+</head>
+<body>
+  <h1>Knowledge base</h1>
+  <p><a href="{% url 'chat:ask' %}">Chatbot</a> · <a href="{% url 'ingestion:upload_pdf' %}">Upload a PDF</a> · <a href="{% url 'admin:index' %}">Django admin</a></p>
+  {% for m in messages %}<div class="msg {{ m.tags }}">{{ m }}</div>{% endfor %}
+
+  <p>{{ sources|length }} sources · {{ doc_count }} documents · {{ chunk_count }} chunks</p>
+
+  <form class="inline" method="post" action="{% url 'ingestion:reload_all' %}">
+    {% csrf_token %}
+    <button type="submit">Reload all sources</button>
+  </form>
+  <form class="inline" method="post" action="{% url 'ingestion:reload_all' %}" onsubmit="return confirm('Wipe and rebuild the whole knowledge base?')">
+    {% csrf_token %}
+    <input type="hidden" name="clear" value="1">
+    <button type="submit">Clear and rebuild</button>
+  </form>
+  <form class="inline" method="post" action="{% url 'ingestion:clear_all' %}" onsubmit="return confirm('Clear the knowledge base? The chatbot will have nothing to answer from until you reload.')">
+    {% csrf_token %}
+    <button type="submit" class="danger">Clear only</button>
+  </form>
+  <p class="muted">Reloading scrapes every enabled page again, so it can take a minute.</p>
+
+  <h2>Sources</h2>
+  <table>
+    <tr><th>Name</th><th>Type</th><th>Publisher</th><th>Last ingested</th><th>Status</th><th></th></tr>
+    {% for s in sources %}
+    <tr{% if not s.enabled %} class="muted"{% endif %}>
+      <td>{% if s.url %}<a href="{{ s.url }}">{{ s.name }}</a>{% else %}{{ s.name }}{% endif %}</td>
+      <td>{{ s.get_source_type_display }}</td>
+      <td>{{ s.publisher|default:"-" }}</td>
+      <td>{{ s.last_ingested_at|date:"M j, g:i a"|default:"-" }}</td>
+      <td>
+        {% if not s.enabled %}Disabled
+        {% elif s.last_error %}<span class="danger">Error: {{ s.last_error|truncatechars:80 }}</span>
+        {% else %}OK{% endif %}
+      </td>
+      <td>
+        <form class="inline" method="post" action="{% url 'ingestion:source_action' s.pk 'reload' %}">
+          {% csrf_token %}<button type="submit"{% if not s.enabled %} disabled{% endif %}>Reload</button>
+        </form>
+        <form class="inline" method="post" action="{% url 'ingestion:source_action' s.pk 'toggle' %}">
+          {% csrf_token %}<button type="submit">{% if s.enabled %}Disable{% else %}Enable{% endif %}</button>
+        </form>
+        <form class="inline" method="post" action="{% url 'ingestion:source_action' s.pk 'delete' %}" onsubmit="return confirm('Delete this source?')">
+          {% csrf_token %}<button type="submit" class="danger">Delete</button>
+        </form>
+      </td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="6">No sources yet.</td></tr>
+    {% endfor %}
+  </table>
+
+  <h2>Add a web page</h2>
+  <form class="add" method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit">Add and ingest</button>
+  </form>
+
+  <h2>Recent ingestion runs</h2>
+  <table>
+    <tr><th>Run</th><th>Trigger</th><th>Started</th><th>Status</th><th>Added</th><th>Updated</th><th>Unchanged</th><th>Errors</th></tr>
+    {% for r in runs %}
+    <tr>
+      <td>{{ r.pk }}</td>
+      <td>{{ r.trigger }}</td>
+      <td>{{ r.started_at|date:"M j, g:i a" }}</td>
+      <td>{{ r.status }}</td>
+      <td>{{ r.docs_added }}</td>
+      <td>{{ r.docs_updated }}</td>
+      <td>{{ r.docs_skipped }}</td>
+      <td>{{ r.errors|length }}</td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="8">No runs yet.</td></tr>
+    {% endfor %}
+  </table>
+</body>
+</html>

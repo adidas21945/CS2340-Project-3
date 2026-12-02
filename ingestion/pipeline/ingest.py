@@ -144,3 +144,19 @@ def clear_knowledge_base(store=None) -> None:
     store = store or get_store()
     store.clear()
     Document.objects.all().delete()
+
+
+def remove_source_documents(source: Source, store=None) -> int:
+    """Take one source's documents out of the knowledge base."""
+    store = store or get_store()
+    docs = Document.objects.filter(source=source)
+    count = docs.count()
+    for doc in docs:
+        store.delete_document(doc.pk)
+    docs.delete()
+    return count
+
+
+def prune_disabled(store=None) -> int:
+    """Remove documents from sources that were turned off."""
+    return sum(remove_source_documents(s, store) for s in Source.objects.filter(enabled=False))

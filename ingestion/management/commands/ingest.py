@@ -7,7 +7,7 @@
 from django.core.management.base import BaseCommand
 
 from ingestion.models import Source
-from ingestion.pipeline.ingest import clear_knowledge_base, run_ingestion
+from ingestion.pipeline.ingest import clear_knowledge_base, prune_disabled, run_ingestion
 
 
 class Command(BaseCommand):
@@ -21,6 +21,10 @@ class Command(BaseCommand):
         if opts["clear"]:
             clear_knowledge_base()
             self.stdout.write("Knowledge base cleared.")
+        elif not opts["source"]:
+            removed = prune_disabled()
+            if removed:
+                self.stdout.write(f"Removed {removed} documents from disabled sources.")
 
         sources = Source.objects.filter(enabled=True)
         if opts["source"]:

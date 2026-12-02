@@ -1,11 +1,12 @@
-"""Story #6, ingestion method 2: direct PDF upload from the website (admin only)."""
+"""PDF upload (#6) and knowledge base management (#5, #11). Staff only."""
 from django import forms
 from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_POST
 
-from .models import IngestionRun, Source
-from .pipeline.ingest import run_ingestion
+from .models import Chunk, Document, IngestionRun, Source
+from .pipeline.ingest import clear_knowledge_base, prune_disabled, remove_source_documents, run_ingestion
 
 MAX_UPLOAD_MB = 25
 
@@ -50,3 +51,89 @@ def upload_pdf(request):
 
     recent = Source.objects.filter(source_type=Source.PDF).order_by("-created_at")[:10]
     return render(request, "ingestion/upload.html", {"form": form, "recent": recent})
+
+
+class WebSourceForm(forms.ModelForm):
+    class Meta:
+        model = Source
+        fields = ["name", "url", "publisher"]
+
+    def clean_url(self):
+        url = self.cleaned_data.get("url")
+        if not url:
+            raise forms.ValidationError("Enter the page URL.")
+        if Source.objects.filter(url=url).exists():
+            raise forms.ValidationError("That page is already a source.")
+        return url
+
+
+def report_run(request, run):
+    text = (
+        f"Run {run.pk} {run.status}: {run.docs_added} added, {run.docs_updated} updated, "
+        f"{run.docs_skipped} unchanged, {len(run.errors)} failed."
+    )
+    if run.status == IngestionRun.SUCCESS:
+        messages.success(request, text)
+    else:
+        messages.error(request, text)
+
+
+@staff_member_required
+def manage(request):
+    form = WebSourceForm()
+    if request.method == "POST":
+        form = WebSourceForm(request.POST)
+        if form.is_valid():
+            source = form.save(commit=False)
+            source.source_type = Source.SCRAPE
+            source.save()
+            report_run(request, run_ingestion([source], trigger="manage"))
+            return redirect("ingestion:manage")
+
+    context = {
+        "form": form,
+        "sources": Source.objects.all(),
+        "runs": IngestionRun.objects.all()[:10],
+        "doc_count": Document.objects.count(),
+        "chunk_count": Chunk.objects.count(),
+    }
+    return render(request, "ingestion/manage.html", context)
+
+
+@staff_member_required
+@require_POST
+def reload_all(request):
+    if request.POST.get("clear"):
+        clear_knowledge_base()
+    else:
+        prune_disabled()
+    report_run(request, run_ingestion(Source.objects.filter(enabled=True), trigger="reload"))
+    return redirect("ingestion:manage")
+
+
+@staff_member_required
+@require_POST
+def clear_all(request):
+    clear_knowledge_base()
+    messages.success(request, "Knowledge base cleared. Reload to rebuild it.")
+    return redirect("ingestion:manage")
+
+
+@staff_member_required
+@require_POST
+def source_action(request, pk, action):
+    source = get_object_or_404(Source, pk=pk)
+    if action == "reload":
+        report_run(request, run_ingestion([source], trigger="manage"))
+    elif action == "toggle":
+        source.enabled = not source.enabled
+        source.save(update_fields=["enabled"])
+        if source.enabled:
+            report_run(request, run_ingestion([source], trigger="manage"))
+        else:
+            remove_source_documents(source)
+            messages.success(request, f"Disabled '{source.name}' and removed it from the knowledge base.")
+    elif action == "delete":
+        source.delete()
+        messages.success(request, f"Deleted '{source.name}'.")
+    return redirect("ingestion:manage")
