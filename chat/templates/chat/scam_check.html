@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scam check | ScamSense</title>
+<style>
+body { font: 18px/1.5 system-ui,sans-serif; color: #1a1a1a; max-width: 720px; padding: 0 16px; margin: 40px auto; }
+fieldset { border: 0; padding: 0; margin: 24px 0; } legend, .field-label { font-weight: 700; display: block; } label { display: block; padding: 4px 0; } input { margin-right: 8px; } textarea { font: inherit; width: 100%; box-sizing: border-box; padding: 8px; } button { font: inherit; padding: 8px 14px; cursor: pointer; margin: 4px 8px 4px 0; } .errorlist { color: #a21d16; } li { margin: 12px 0; } .source { font-size: 0.9em; } .notice { background: #e8f0fe; padding: 12px; } .found { display: block; color: #555; font-size: 0.9em; } .risk-high { background: #fde8e7; padding: 12px; } .risk-medium { background: #fff4e0; padding: 12px; } .risk-low { background: #e8f0fe; padding: 12px; }
+</style></head><body>
+<p><a href="{% url 'chat:ask' %}">Back to ScamSense</a></p>
+<h1>Check a suspicious message</h1>
+<p>Paste a text, email or social media message, or write down what a caller said. Don't include your own account numbers or passwords.</p>
+<form method="post">{% csrf_token %}
+<fieldset><legend>{{ form.channel.label }}</legend>{{ form.channel.errors }}{{ form.channel }}</fieldset>
+<fieldset><label class="field-label" for="{{ form.message.id_for_label }}">{{ form.message.label }}</label>{{ form.message.errors }}{{ form.message }}</fieldset>
+<button type="submit">Check message</button></form>
+{% if result %}
+<section id="result">
+<h2>Result</h2>
+<p class="risk-{{ result.risk }}"><strong>Risk: {{ result.risk|capfirst }}</strong><br>
+{% if result.risk == 'high' %}This looks like a scam. Do not reply, pay or share information.{% elif result.risk == 'medium' %}This has signs of a scam. Be careful and check it another way before you respond.{% else %}We didn't find common warning signs. That doesn't mean it is safe. If you are unsure, check with the organization using a number you know is real.{% endif %}</p>
+<h3>Scam type</h3>
+{% if result.scam_type %}<p><strong>{{ result.scam_type.name }}.</strong> {{ result.scam_type.text }} <span class="source">Source: <a href="{{ result.scam_type.url }}" target="_blank" rel="noopener">{{ result.scam_type.source }}</a></span></p>
+{% else %}<p>This doesn't clearly match a common scam type.</p>{% endif %}
+<h3>Warning signs found</h3>
+{% if result.signs %}<ul>{% for sign in result.signs %}<li><strong>{{ sign.name }}.</strong> {{ sign.text }} <span class="found">Found in the message: {{ sign.found|join:", " }}</span> <span class="source">Source: <a href="{{ sign.url }}" target="_blank" rel="noopener">{{ sign.source }}</a></span></li>{% endfor %}</ul>
+{% else %}<p>None of the common warning signs were found.</p>{% endif %}
+<h3>What to do next</h3>
+<ol>{% for step in result.steps %}<li>{{ step.text }} <span class="source">Source: <a href="{{ step.url }}" target="_blank" rel="noopener">{{ step.source }}</a></span></li>{% endfor %}</ol>
+<p class="notice">Already replied, paid or shared information? Get a step-by-step recovery plan.</p>
+<form method="get" action="{% url 'chat:recovery' %}"><button type="submit">I already replied or paid</button></form>
+</section>
+{% endif %}</body></html>

@@ -130,3 +130,13 @@ def recovery(request):
     return render(request, "chat/recovery.html", {"stage": "incident", "incident": incident})
 
 
+
+
+def scam_check(request):
+    from .scamcheck import ScamCheckForm, check_message
+
+    form = ScamCheckForm(request.POST if request.method == "POST" else None)
+    result = None
+    if request.method == "POST" and form.is_valid():
+        result = check_message(form.cleaned_data["channel"], form.cleaned_data["message"])
+    return render(request, "chat/scam_check.html", {"form": form, "result": result})
