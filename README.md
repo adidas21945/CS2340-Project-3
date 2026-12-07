@@ -117,6 +117,16 @@ LLM time, intent, mode and any error. Only the first 200 characters of the quest
 - Log in with the superuser from `python manage.py createsuperuser`.
 
 The eval command (#9) calls `answer_question` directly, so it doesn't add rows here.
+
+## Usage logs (story #12)
+
+The bottom of `/monitor/` shows how the chatbot is being used, from the same `QueryLog` rows:
+
+- Total questions logged, and since when.
+- Questions per day for the last 14 days, with the average response time each day.
+- Questions by type (scam check, recovery, how-to, ...) for the last 7 days.
+- The 50 most recent questions: timestamp, type, mode, status, response time, number of sources.
+- **Download CSV** for the last 24 hours, 7 days or 30 days (`/monitor/export.csv?days=7`).
 Without an OpenAI key every question is logged as `fallback`, so the failure rate shows 100% locally.
 
 ## Tests

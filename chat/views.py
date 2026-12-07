@@ -1,11 +1,15 @@
 """Stories #2-#4: ask in plain language, get a grounded answer with its sources.
-Story #10: time adn log every question, and the staff only /monitor/ page."""
+Story #10: time adn log every question, and the staff only /monitor/ page.
+Story #12: usage section on /monitor/ and a CSV download of the query log."""
+import csv
 import logging
 import time
+from datetime import timedelta
 
 from django import forms
 from django.conf import settings
 from django.contrib.admin.views.decorators import staff_member_required
+from django.http import HttpResponse
 from django.shortcuts import render
 from django.utils import timezone
 
@@ -13,7 +17,7 @@ from ingestion.models import IngestionRun
 
 from .answer import ERROR, Answer, answer_question
 from .models import QueryLog
-from .monitoring import WINDOWS, get_stats, log_query
+from .monitoring import WINDOWS, get_stats, get_usage, log_query
 
 logger = logging.getLogger(__name__)
 
@@ -80,4 +84,29 @@ def monitor(request):
         "failures": QueryLog.objects.exclude(status=QueryLog.OK)[:20],
         "slowest": QueryLog.objects.filter(created_at__gte=now - WINDOWS[1][1]).order_by("-latency_ms")[:10],
         "runs": IngestionRun.objects.all()[:5],
+        "usage": get_usage(now),  # story #12
+        "export_days": EXPORT_DAYS,
     })
+
+
+# story #12: download the query log as a CSV. ?days=1, 7 or 30 (default 7)
+EXPORT_DAYS = [1, 7, 30]
+EXPORT_FIELDS = ["created_at", "status", "intent", "mode", "latency_ms", "retrieval_ms", "llm_ms",
+                 "hits", "sources", "error", "question"]
+
+
+@staff_member_required
+def export_queries(request):
+    try:
+        days = int(request.GET.get("days", 7))
+    except ValueError:
+        days = 7
+    if days not in EXPORT_DAYS:
+        days = 7
+    since = timezone.now() - timedelta(days=days)
+    response = HttpResponse(content_type="text/csv")
+    response["Content-Disposition"] = f'attachment; filename="scamsense-questions-last-{days}-days.csv"'
+    writer = csv.writer(response)
+    writer.writerow(EXPORT_FIELDS)
+    writer.writerows(QueryLog.objects.filter(created_at__gte=since).values_list(*EXPORT_FIELDS))
+    return response

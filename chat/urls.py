@@ -7,4 +7,5 @@ app_name = "chat"
 urlpatterns = [
     path("", views.ask, name="ask"),
     path("monitor/", views.monitor, name="monitor"),
+    path("monitor/export.csv", views.export_queries, name="export_queries"),
 ]

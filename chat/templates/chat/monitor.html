@@ -11,6 +11,8 @@
     .good { color: #1e7b34; font-weight: 600; }
     .bad { color: #b3261e; font-weight: 600; }
     .muted { color: #666; }
+    .bar { background: #1a56db; height: 12px; border-radius: 3px; }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
   </style>
 </head>
 <body>
@@ -60,6 +62,39 @@
     {% endfor %}
   </table>
   {% else %}<p class="muted">No questions in the last 24 hours.</p>{% endif %}
+
+  <h2>Usage (story #12)</h2>
+  <p>{{ usage.total_all_time }} question{{ usage.total_all_time|pluralize }} logged{% if usage.first_logged %} since {{ usage.first_logged|date:"M j, Y" }}{% endif %}.
+    Download the log as CSV:
+    {% for d in export_days %}<a href="{% url 'chat:export_queries' %}?days={{ d }}">last {% if d == 1 %}24 hours{% else %}{{ d }} days{% endif %}</a>{% if not forloop.last %} · {% endif %}{% endfor %}</p>
+
+  <h3>Questions per day (last {{ usage.daily|length }} days)</h3>
+  <table>
+    <tr><th>Day</th><th></th><th class="num">Questions</th><th class="num">Avg time</th></tr>
+    {% for d in usage.daily %}
+    <tr><td style="width:110px">{{ d.day|date:"D M j" }}</td><td>{% if d.count %}<div class="bar" style="width: {{ d.pct }}%"></div>{% endif %}</td><td class="num" style="width:90px">{{ d.count }}</td><td class="num" style="width:90px">{% if d.avg_ms is not None %}{{ d.avg_ms }} ms{% else %}-{% endif %}</td></tr>
+    {% endfor %}
+  </table>
+
+  <h3>By question type (last 7 days)</h3>
+  {% if usage.by_intent %}
+  <table>
+    <tr><th>Type</th><th class="num">Questions</th><th class="num">Avg time</th></tr>
+    {% for row in usage.by_intent %}
+    <tr><td>{{ row.intent|default:"-" }}</td><td class="num">{{ row.n }}</td><td class="num">{{ row.avg_ms|floatformat:0 }} ms</td></tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted">No questions in the last 7 days.</p>{% endif %}
+
+  <h3>Most recent questions</h3>
+  {% if usage.recent %}
+  <table>
+    <tr><th>When</th><th>Type</th><th>Mode</th><th>Status</th><th class="num">Time</th><th class="num">Sources</th><th>Question</th></tr>
+    {% for q in usage.recent %}
+    <tr><td>{{ q.created_at|date:"M j, H:i:s" }}</td><td>{{ q.intent|default:"-" }}</td><td>{{ q.mode }}</td><td class="{% if q.status != 'ok' %}bad{% endif %}">{{ q.status }}</td><td class="num">{{ q.latency_ms }} ms</td><td class="num">{{ q.sources }}</td><td>{{ q.question }}</td></tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted">No questions logged yet.</p>{% endif %}
 
   <h2>Recent ingestion runs</h2>
   {% if runs %}

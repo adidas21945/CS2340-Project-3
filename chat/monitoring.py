@@ -1,7 +1,10 @@
 """Story #10: keep track of how fast the chatbot answers adn how often it fails.
+Story #12: basic usage logs (how many questions, when, and how long they took).
 
 Every question from the ask page gets a QueryLog row (views.py calls log_query). get_stats()
 turns those rows into teh numbers on /monitor/: avg, p50, p95, max, failure rate etc.
+get_usage() builds the usage section of /monitor/: questions per day, by question type, and
+the most recent questions. views.export_queries downloads the same rows as a CSV.
 """
 import logging
 import math
@@ -9,6 +12,8 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.db.models import Avg, Count
+from django.db.models.functions import TruncDate
+from django.utils import timezone
 
 from .answer import ERROR, EXTRACTIVE, Answer
 from .models import QueryLog
@@ -87,4 +92,53 @@ def get_stats(since) -> dict:
         "avg_retrieval_ms": round(averages["retrieval"] or 0),
         "avg_llm_ms": round(averages["llm"] or 0),
         "meets_target": total > 0 and p95 <= target,
+    }
+
+
+# ---- Story #12: usage logs ----
+
+USAGE_DAYS = 14  # days shown in "questions per day"
+RECENT_QUESTIONS = 50  # rows in the "most recent questions" table
+
+
+# questions per day for the last `days` days, oldest first. days with no questions show 0
+# pct is the bar width on the page (busiest day = 100)
+def daily_usage(now=None, days: int = USAGE_DAYS) -> list[dict]:
+    now = now or timezone.now()
+    first = timezone.localdate(now) - timedelta(days=days - 1)
+    rows = list(
+        QueryLog.objects.filter(created_at__date__gte=first)
+        .annotate(day=TruncDate("created_at"))
+        .order_by()
+        .values("day")
+        .annotate(n=Count("id"), avg_ms=Avg("latency_ms"))
+    )
+    by_day = {r["day"]: r for r in rows}
+    peak = max((r["n"] for r in rows), default=0)
+    out = []
+    for i in range(days):
+        day = first + timedelta(days=i)
+        row = by_day.get(day, {"n": 0, "avg_ms": None})
+        out.append({
+            "day": day,
+            "count": row["n"],
+            "avg_ms": round(row["avg_ms"]) if row["avg_ms"] is not None else None,
+            "pct": round(100 * row["n"] / peak) if peak else 0,
+        })
+    return out
+
+
+# everything in the usage section of /monitor/
+def get_usage(now=None) -> dict:
+    now = now or timezone.now()
+    week = QueryLog.objects.filter(created_at__gte=now - timedelta(days=7))
+    first = QueryLog.objects.order_by("created_at").values_list("created_at", flat=True).first()
+    return {
+        "total_all_time": QueryLog.objects.count(),
+        "first_logged": first,
+        "daily": daily_usage(now),
+        "by_intent": list(
+            week.order_by().values("intent").annotate(n=Count("id"), avg_ms=Avg("latency_ms")).order_by("-n", "intent")
+        ),
+        "recent": list(QueryLog.objects.all()[:RECENT_QUESTIONS]),
     }
