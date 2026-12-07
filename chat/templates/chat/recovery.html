@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recovery plan | ScamSense</title>
+<style>
+body { font: 18px/1.5 system-ui,sans-serif; color: #1a1a1a; max-width: 720px; padding: 0 16px; margin: 40px auto; }
+fieldset { border: 0; padding: 0; margin: 24px 0; } legend { font-weight: 700; } label { display: block; padding: 4px 0; } input { margin-right: 8px; } button { font: inherit; padding: 8px 14px; cursor: pointer; margin: 4px 8px 4px 0; } .errorlist { color: #a21d16; } li { margin: 12px 0; } .source { font-size: 0.9em; } .notice { background: #e8f0fe; padding: 12px; } @media print { .no-print { display: none; } body { margin: 0; } a { color: black; } a::after { content: " (" attr(href) ")"; overflow-wrap: anywhere; } }
+</style></head><body>
+<p class="no-print"><a href="{% url 'chat:ask' %}">Back to ScamSense</a></p>
+<h1>Scam recovery plan</h1>
+{% if stage == 'incident' %}
+<p>Step 1 of 2: Tell us what happened. You don't need to enter names, account numbers, or other sensitive details.</p>
+<form method="post">{% csrf_token %}<input type="hidden" name="stage" value="payment">
+{% for field in incident %}<fieldset><legend>{{ field.label }}</legend>{{ field.errors }}{{ field }}</fieldset>{% endfor %}
+<button type="submit">Next</button></form>
+{% elif stage == 'payment' %}
+<p>Step 2 of 2: Tell us about the payment and timing.</p>
+<form method="post">{% csrf_token %}<input type="hidden" name="stage" value="plan">
+<input type="hidden" name="affected" value="{{ incident.cleaned_data.affected }}">
+{% for value in incident.cleaned_data.shared %}<input type="hidden" name="shared" value="{{ value }}">{% endfor %}
+{% for field in payment %}<fieldset><legend>{{ field.label }}</legend>{{ field.errors }}{{ field }}</fieldset>{% endfor %}
+<button type="submit">Create plan</button> <a href="{% url 'chat:recovery' %}">Start over</a></form>
+{% else %}
+<p class="notice">{% if incident.cleaned_data.affected == 'parent' %}Work with your family member where possible.{% elif incident.cleaned_data.affected == 'other' %}Work with the affected person where possible.{% endif %} Even if some time has passed, contact the relevant organizations as soon as you can. Use trusted contact details, not those provided by the scammer.</p>
+<div id="plan"><p>When: {{ when_label }}</p>
+{% for title, steps in plan %}<section><h2>{{ title }}</h2><ol>{% for step in steps %}<li>{{ step.text }} <span class="source">Source: <a href="{{ step.url }}">{{ step.source }}</a></span></li>{% endfor %}</ol></section>{% endfor %}</div>
+<div class="no-print"><button type="button" onclick="window.print()">Print or save as PDF</button> <button type="button" id="share">Share plan</button><p id="share-status" role="status"></p><p><a href="{% url 'chat:recovery' %}">Create another plan</a></p></div>
+<script>
+document.getElementById('share').addEventListener('click', async () => {
+  const plan = document.getElementById('plan');
+  const lines = ['Scam recovery plan', plan.querySelector('p').innerText];
+  plan.querySelectorAll('section').forEach(section => { lines.push('\n' + section.querySelector('h2').innerText); section.querySelectorAll('li').forEach((item, i) => { const link = item.querySelector('a'); lines.push((i + 1) + '. ' + item.innerText + ' (' + link.href + ')'); }); });
+  const text = lines.join('\n');
+  const status = document.getElementById('share-status');
+  try { if (navigator.share) { await navigator.share({title: 'Scam recovery plan', text}); } else if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); status.textContent = 'Plan copied. Paste it into a message to your family.'; } else { throw new Error('Sharing unavailable'); } } catch (error) { if (error.name !== 'AbortError') status.textContent = 'Sharing is unavailable here. Print or save the plan as a PDF to share it.'; }
+});
+</script>
+{% endif %}</body></html>
+

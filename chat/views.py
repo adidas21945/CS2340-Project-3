@@ -110,3 +110,23 @@ def export_queries(request):
     writer.writerow(EXPORT_FIELDS)
     writer.writerows(QueryLog.objects.filter(created_at__gte=since).values_list(*EXPORT_FIELDS))
     return response
+
+
+def recovery(request):
+    from .recovery import IncidentForm, PaymentForm, build_plan
+
+    incident = IncidentForm(request.POST if request.method == "POST" else None)
+    payment = PaymentForm(request.POST if request.method == "POST" else None)
+    stage = request.POST.get("stage", "incident") if request.method == "POST" else "incident"
+    if stage == "payment" and incident.is_valid():
+        return render(request, "chat/recovery.html", {"stage": "payment", "incident": incident, "payment": PaymentForm()})
+    if stage == "plan":
+        incident_valid = incident.is_valid()
+        payment_valid = payment.is_valid()
+        if incident_valid and payment_valid:
+            return render(request, "chat/recovery.html", {"stage": "plan", "plan": build_plan(incident.cleaned_data, payment.cleaned_data), "incident": incident, "payment": payment, "when_label": dict(payment.fields["when"].choices)[payment.cleaned_data["when"]]})
+        if incident_valid:
+            return render(request, "chat/recovery.html", {"stage": "payment", "incident": incident, "payment": payment})
+    return render(request, "chat/recovery.html", {"stage": "incident", "incident": incident})
+
+
