@@ -1,0 +1,15 @@
+[
+  {"question": "Someone called saying they were my grandson in jail and needed bail money. Is that a scam?", "expected_intent": "scam_check", "expected_url_contains": ["family-emergency", "imposter", "pass-it-on"], "must_mention": ["grandchild", "grandson", "family", "bail"]},
+  {"question": "A caller says my Medicare card is suspended and asks for my number", "expected_intent": "scam_check", "expected_url_contains": ["imposter", "impersonators", "phone-scams", "pass-it-on"], "must_mention": ["medicare", "government", "hang up"]},
+  {"question": "A pop-up says my computer has a virus and to call Microsoft", "expected_intent": "scam_check", "expected_url_contains": ["tech-support"], "must_mention": ["pop-up", "tech support", "microsoft"]},
+  {"question": "They told me to pay with Target gift cards. What do I do now?", "expected_intent": "recovery", "expected_url_contains": ["gift-card", "what-do-if-you-were-scammed"], "must_mention": ["gift card"]},
+  {"question": "I wired money to a scammer yesterday, how do I get it back?", "expected_intent": "recovery", "expected_url_contains": ["what-do-if-you-were-scammed"], "must_mention": ["wire", "bank", "transfer"]},
+  {"question": "Someone I met on Facebook wants me to invest in crypto with guaranteed returns", "expected_intent": "scam_check", "expected_url_contains": ["cryptocurrency", "investment", "romance"], "must_mention": ["crypto", "guarantee", "invest"]},
+  {"question": "I got a letter saying I won a lottery but need to pay a fee first", "expected_intent": "scam_check", "expected_url_contains": ["prize", "lottery", "sweepstakes"], "must_mention": ["pay", "fee", "prize", "lottery"]},
+  {"question": "A text says my bank account is locked and has a link to verify", "expected_intent": "scam_check", "expected_url_contains": ["phishing", "text-messages"], "must_mention": ["link", "click"]},
+  {"question": "My online boyfriend needs money for a plane ticket to visit me", "expected_intent": "scam_check", "expected_url_contains": ["romance"], "must_mention": ["romance", "money", "never met"]},
+  {"question": "How do I report a scam to the government?", "expected_intent": "how_to", "expected_url_contains": ["what-do-if-you-were-scammed", "how-avoid-scam", "elder-fraud"], "must_mention": ["reportfraud.ftc.gov", "ftc", "ic3"]},
+  {"question": "What is a grandparent scam?", "expected_intent": "factual", "expected_url_contains": ["family-emergency", "imposter", "pass-it-on"], "must_mention": ["grandchild", "grandson", "family"]},
+  {"question": "What is a good banana bread recipe?", "expected_mode": "no_match"},
+  {"question": "Who won the World Series in 2019?", "expected_mode": "no_match"}
+]

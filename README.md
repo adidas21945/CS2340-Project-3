@@ -88,6 +88,37 @@ python manage.py ingest --clear
 `RELEVANCE_MAX_DISTANCE=0.70` was tuned for both embedding models: on-topic questions score about
 0.31-0.61 with OpenAI and 0.40-0.58 with the local model; off-topic ones mostly score 0.78+.
 
+## Accuracy tests (story #9)
+
+```bash
+python manage.py eval_accuracy                  # score every known question
+python manage.py eval_accuracy --verbose        # also print each answer and its sources
+python manage.py eval_accuracy --min-score 0.8  # exit with an error under 80%
+```
+
+Runs the questions in `chat/eval/accuracy_questions.json` through the same flow as the ask page
+and checks: the intent (#8), that off-topic questions get "couldn't find this", that a cited source
+is one of the expected pages, that the answer mentions a key fact, and that it follows the format
+for its intent ("Risk:" line, "Do now:" steps, numbered steps). Add a question by adding a row.
+Without an OpenAI key only the intent, mode and source checks run.
+
+## Monitoring (story #12)
+
+Every question asked on the ask page is saved as a `QueryLog` with its total time, retrieval time,
+LLM time, intent, mode and any error. Only the first 200 characters of the question are kept.
+
+- `/monitor/` (staff only): avg / p50 / p95 / max latency, % under target, fallbacks, errors and
+  failure rate for the last hour, 24 hours and 7 days, plus recent failures, slowest questions and
+  recent ingestion runs.
+- `RESPONSE_TIME_TARGET_MS` (default 5000): the p95 has to be under this to show "OK".
+- Status: `ok` (LLM answer, or correctly "couldn't find this"), `fallback` (LLM failed or cited
+  nothing, showed passages), `error` (something crashed; the user gets a friendly message, not a 500).
+- Browse or filter all logs at `/admin/chat/querylog/`.
+- Log in with the superuser from `python manage.py createsuperuser`.
+
+The eval command (#9) calls `answer_question` directly, so it doesn't add rows here.
+Without an OpenAI key every question is logged as `fallback`, so the failure rate shows 100% locally.
+
 ## Tests
 
 ```bash
@@ -133,8 +164,8 @@ Where other stories plug in:
 
 - **#5 define/update the dataset:** add, edit or disable rows in the `Source` model, then run ingest.
 - **#11 clear/reload:** call `clear_knowledge_base()` then `run_ingestion(Source.objects.filter(enabled=True), trigger="reload")`.
-- **#10 / #12 monitoring and logs:** `IngestionRun` already logs each ingest. Add a matching model for queries.
-- **#9 accuracy tests:** extend `ingestion/eval/smoke_questions.json`.
+- **#10 / #12 monitoring and logs:** `IngestionRun` logs each ingest, `QueryLog` logs each question. See `/monitor/`.
+- **#9 accuracy tests:** `python manage.py eval_accuracy`, questions in `chat/eval/accuracy_questions.json`.
 
 Some seed URLs are best guesses. Any that 404 show up in the ingest output and on the
 Source's `last_error` in the admin. Fix the URL or disable the source.

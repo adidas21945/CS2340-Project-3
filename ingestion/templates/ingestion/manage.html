@@ -20,7 +20,7 @@
 </head>
 <body>
   <h1>Knowledge base</h1>
-  <p><a href="{% url 'chat:ask' %}">Chatbot</a> · <a href="{% url 'ingestion:upload_pdf' %}">Upload a PDF</a> · <a href="{% url 'admin:index' %}">Django admin</a></p>
+  <p><a href="{% url 'chat:ask' %}">Chatbot</a> · <a href="{% url 'ingestion:upload_pdf' %}">Upload a PDF</a> · <a href="{% url 'chat:monitor' %}">Monitoring</a> · <a href="{% url 'admin:index' %}">Django admin</a></p>
   {% for m in messages %}<div class="msg {{ m.tags }}">{{ m }}</div>{% endfor %}
 
   <p>{{ sources|length }} sources · {{ doc_count }} documents · {{ chunk_count }} chunks</p>

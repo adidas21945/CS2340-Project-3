@@ -9,6 +9,7 @@ Flow:
 """
 import logging
 import re
+import time
 from dataclasses import dataclass, field
 
 from django.conf import settings
@@ -25,7 +26,7 @@ logger = logging.getLogger(__name__)
 
 TOP_K = 5
 FALLBACK_SOURCES = 3
-LLM, EXTRACTIVE, NO_MATCH = "llm", "extractive", "no_match"
+LLM, EXTRACTIVE, NO_MATCH, ERROR = "llm", "extractive", "no_match", "error"
 
 EMPTY_KB_TEXT = "No information found yet. The knowledge base may be empty."
 NO_MATCH_TEXT = (
@@ -52,10 +53,14 @@ class SourceRef:
 @dataclass
 class Answer:
     text: str
-    mode: str  # LLM, EXTRACTIVE or NO_MATCH
+    mode: str  # LLM, EXTRACTIVE, NO_MATCH or ERROR (ERROR only gets set by the view when something crashed)
     sources: list[SourceRef] = field(default_factory=list)
     hits: list[SearchHit] = field(default_factory=list)  # relevant passages retrieved
     intent: Intent = Intent.GENERAL # which question type picked the prompt (#8)
+    # story #12: how long each step took adn what went wrong, the view saves these to QueryLog
+    retrieval_ms: float = 0
+    llm_ms: float = 0
+    error: str = ""  # why we fell back or crashed, empty if everything worked
 
 
 def renumber_citations(text: str, n_passages: int) -> tuple[str, list[int]]:
@@ -111,25 +116,35 @@ def build_sources(hits: list[SearchHit]) -> list[SourceRef]:
 
 # backup when we cant get a good LLM answer, jsut show the top few passages as is
 # used when theres no key, the LLM call fails, or the answer didnt cite anything
-def _extractive(hits: list[SearchHit]) -> Answer:
+def _extractive(hits: list[SearchHit], error: str = "") -> Answer:
     top = hits[:FALLBACK_SOURCES]
-    return Answer(text="", mode=EXTRACTIVE, sources=build_sources(top), hits=hits)
+    return Answer(text="", mode=EXTRACTIVE, sources=build_sources(top), hits=hits, error=error)
+
+
+def _ms_since(start: float) -> float:
+    return (time.perf_counter() - start) * 1000
 
 
 # main entry point for the ask page. figure out the intent, then get a grounded answer for it
 # we set the intent after so every Answer has it, even the no match adn extractive ones
+# same thing for the timings (#12), _grounded_answer fills them in as it goes
 def answer_question(question: str, store=None) -> Answer:
     intent = classify_intent(question)
     logger.info("Question intent: %s", intent.value)
-    answer = _grounded_answer(question, intent, store or get_store())
+    timings: dict[str, float] = {}
+    answer = _grounded_answer(question, intent, store or get_store(), timings)
     answer.intent = intent
+    answer.retrieval_ms = timings.get("retrieval", 0)
+    answer.llm_ms = timings.get("llm", 0)
     return answer
 
 
 # same flow as before #8, the only difference is the system prompt now depends on teh intent
-def _grounded_answer(question: str, intent: Intent, store) -> Answer:
+def _grounded_answer(question: str, intent: Intent, store, timings: dict) -> Answer:
     # nothing came back at all, the knowledge base is probably empty
+    start = time.perf_counter()
     results = store.search(question, k=TOP_K)
+    timings["retrieval"] = _ms_since(start)
     if not results:
         return Answer(text=EMPTY_KB_TEXT, mode=NO_MATCH)
 
@@ -139,11 +154,15 @@ def _grounded_answer(question: str, intent: Intent, store) -> Answer:
         return Answer(text=NO_MATCH_TEXT, mode=NO_MATCH)
 
     # ask the LLM with the prompt for this intent, if it fails show the passages instead
+    # finally runs even on the early return so we still get the llm time when it fails
+    start = time.perf_counter()
     try:
         reply = generate(build_system_prompt(intent), build_user_prompt(question, hits))
     except LLMError as exc:
         logger.warning("LLM unavailable, showing passages instead: %s", exc)
-        return _extractive(hits)
+        return _extractive(hits, error=f"LLM unavailable: {exc}")
+    finally:
+        timings["llm"] = _ms_since(start)
 
     # the LLM said the passages dont cover this
     if NOT_FOUND in reply:
@@ -153,6 +172,6 @@ def _grounded_answer(question: str, intent: Intent, store) -> Answer:
     text, used = renumber_citations(reply, len(hits))
     if not used:  # an answer that cites nothing is not grounded
         logger.warning("LLM answer had no valid citations; showing passages instead")
-        return _extractive(hits)
+        return _extractive(hits, error="LLM answer had no valid citations")
     cited = [hits[n - 1] for n in used]
     return Answer(text=text, mode=LLM, sources=build_sources(cited), hits=hits)

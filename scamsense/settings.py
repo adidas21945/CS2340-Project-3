@@ -152,3 +152,6 @@ LLM_TIMEOUT_SECONDS = 30
 # Passages with a cosine distance above this are treated as not relevant.
 # Tuned per embedding model; re-check it with smoke_retrieval if you switch models.
 RELEVANCE_MAX_DISTANCE = float(os.environ.get("RELEVANCE_MAX_DISTANCE", "0.70"))
+
+# Story #12: 95% of questions should be answered within this many ms (checked on /monitor/)
+RESPONSE_TIME_TARGET_MS = int(os.environ.get("RESPONSE_TIME_TARGET_MS", "5000"))

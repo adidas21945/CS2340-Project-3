@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ScamSense monitoring</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 1000px; margin: 40px auto; padding: 0 16px; color: #1a1a1a; }
+    table { border-collapse: collapse; width: 100%; margin-bottom: 28px; font-size: 15px; }
+    th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #ddd; vertical-align: top; }
+    .good { color: #1e7b34; font-weight: 600; }
+    .bad { color: #b3261e; font-weight: 600; }
+    .muted { color: #666; }
+  </style>
+</head>
+<body>
+  <h1>ScamSense monitoring</h1>
+  <p><a href="{% url 'chat:ask' %}">Chatbot</a> · <a href="{% url 'ingestion:manage' %}">Knowledge base</a> · <a href="{% url 'admin:index' %}">Django admin</a></p>
+  <p class="muted">Target: 95% of questions answered within {{ target_ms }} ms.
+    <a href="{% url 'admin:chat_querylog_changelist' %}">All query logs</a> ·
+    <a href="{% url 'admin:ingestion_ingestionrun_changelist' %}">All ingestion runs</a></p>
+
+  <h2>Performance</h2>
+  <table>
+    <tr><th>Window</th><th>Questions</th><th>Avg</th><th>p50</th><th>p95</th><th>Max</th><th>Under target</th><th>Fallbacks</th><th>Errors</th><th>Failure rate</th><th>Status</th></tr>
+    {% for w in windows %}{% with s=w.stats %}
+    <tr>
+      <td>{{ w.label }}</td>
+      <td>{{ s.total }}</td>
+      <td>{{ s.avg_ms }} ms</td>
+      <td>{{ s.p50_ms }} ms</td>
+      <td>{{ s.p95_ms }} ms</td>
+      <td>{{ s.max_ms }} ms</td>
+      <td>{{ s.under_target_pct }}%</td>
+      <td>{{ s.fallbacks }}</td>
+      <td>{{ s.errors }}</td>
+      <td>{{ s.failure_rate }}%</td>
+      <td>{% if not s.total %}<span class="muted">No data</span>{% elif s.meets_target %}<span class="good">OK</span>{% else %}<span class="bad">Too slow</span>{% endif %}</td>
+    </tr>
+    {% endwith %}{% endfor %}
+  </table>
+  <p class="muted">Last 24 hours, average time spent on retrieval: {{ day.avg_retrieval_ms }} ms, LLM: {{ day.avg_llm_ms }} ms.</p>
+
+  <h2>Recent failures</h2>
+  {% if failures %}
+  <table>
+    <tr><th>When</th><th>Status</th><th>Intent</th><th>Time</th><th>Error</th><th>Question</th></tr>
+    {% for f in failures %}
+    <tr><td>{{ f.created_at|date:"M j, H:i" }}</td><td class="bad">{{ f.status }}</td><td>{{ f.intent }}</td><td>{{ f.latency_ms }} ms</td><td>{{ f.error }}</td><td>{{ f.question }}</td></tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted">No failures logged.</p>{% endif %}
+
+  <h2>Slowest questions (last 24 hours)</h2>
+  {% if slowest %}
+  <table>
+    <tr><th>When</th><th>Total</th><th>Retrieval</th><th>LLM</th><th>Mode</th><th>Question</th></tr>
+    {% for q in slowest %}
+    <tr><td>{{ q.created_at|date:"M j, H:i" }}</td><td>{{ q.latency_ms }} ms</td><td>{{ q.retrieval_ms }} ms</td><td>{{ q.llm_ms }} ms</td><td>{{ q.mode }}</td><td>{{ q.question }}</td></tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted">No questions in the last 24 hours.</p>{% endif %}
+
+  <h2>Recent ingestion runs</h2>
+  {% if runs %}
+  <table>
+    <tr><th>Started</th><th>Trigger</th><th>Status</th><th>Duration</th><th>Docs added</th><th>Errors</th></tr>
+    {% for r in runs %}
+    <tr><td>{{ r.started_at|date:"M j, H:i" }}</td><td>{{ r.trigger }}</td><td class="{% if r.status == 'success' %}good{% elif r.status != 'running' %}bad{% endif %}">{{ r.status }}</td><td>{% if r.duration_seconds is not None %}{{ r.duration_seconds|floatformat:1 }} s{% else %}-{% endif %}</td><td>{{ r.docs_added }}</td><td>{{ r.errors|length }}</td></tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted">No ingestion runs yet.</p>{% endif %}
+</body>
+</html>
