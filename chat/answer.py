@@ -57,7 +57,7 @@ class Answer:
     sources: list[SourceRef] = field(default_factory=list)
     hits: list[SearchHit] = field(default_factory=list)  # relevant passages retrieved
     intent: Intent = Intent.GENERAL # which question type picked the prompt (#8)
-    # story #12: how long each step took adn what went wrong, the view saves these to QueryLog
+    # story #10: how long each step took adn what went wrong, the view saves these to QueryLog
     retrieval_ms: float = 0
     llm_ms: float = 0
     error: str = ""  # why we fell back or crashed, empty if everything worked
@@ -127,7 +127,7 @@ def _ms_since(start: float) -> float:
 
 # main entry point for the ask page. figure out the intent, then get a grounded answer for it
 # we set the intent after so every Answer has it, even the no match adn extractive ones
-# same thing for the timings (#12), _grounded_answer fills them in as it goes
+# same thing for the timings (#10), _grounded_answer fills them in as it goes
 def answer_question(question: str, store=None) -> Answer:
     intent = classify_intent(question)
     logger.info("Question intent: %s", intent.value)

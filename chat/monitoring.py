@@ -1,4 +1,4 @@
-"""Story #12: keep track of how fast the chatbot answers adn how often it fails.
+"""Story #10: keep track of how fast the chatbot answers adn how often it fails.
 
 Every question from the ask page gets a QueryLog row (views.py calls log_query). get_stats()
 turns those rows into teh numbers on /monitor/: avg, p50, p95, max, failure rate etc.

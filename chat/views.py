@@ -1,5 +1,5 @@
 """Stories #2-#4: ask in plain language, get a grounded answer with its sources.
-Story #12: time adn log every question, and the staff only /monitor/ page."""
+Story #10: time adn log every question, and the staff only /monitor/ page."""
 import logging
 import time
 
@@ -55,7 +55,7 @@ def ask(request):
     })
 
 
-# time the whole answer and save it for the monitor page (story #12)
+# time the whole answer and save it for the monitor page (story #10)
 # if anything crashes the user still gets a calm message instead of a 500, and we log it as an error
 def _answer_and_log(question: str) -> Answer:
     start = time.perf_counter()

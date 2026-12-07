@@ -1,4 +1,4 @@
-"""Story #12 tests: every question gets logged with its timing, adn /monitor/ shows the numbers."""
+"""Story #10 tests: every question gets logged with its timing, adn /monitor/ shows the numbers."""
 from datetime import timedelta
 from unittest import mock
 

@@ -102,7 +102,7 @@ is one of the expected pages, that the answer mentions a key fact, and that it f
 for its intent ("Risk:" line, "Do now:" steps, numbered steps). Add a question by adding a row.
 Without an OpenAI key only the intent, mode and source checks run.
 
-## Monitoring (story #12)
+## Monitoring (story #10)
 
 Every question asked on the ask page is saved as a `QueryLog` with its total time, retrieval time,
 LLM time, intent, mode and any error. Only the first 200 characters of the question are kept.

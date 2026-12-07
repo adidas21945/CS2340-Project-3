@@ -1,4 +1,4 @@
-"""Story #12: one row per question asked so admins cna see how fast we are adn how often we fail."""
+"""Story #10: one row per question asked so admins cna see how fast we are adn how often we fail."""
 from django.db import models
 
 
